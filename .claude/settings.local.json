@@ -1,0 +1,21 @@
+{
+  "permissions": {
+    "allow": [
+      "WebSearch",
+      "WebFetch(domain:pypi.org)",
+      "WebFetch(domain:www.npmjs.com)",
+      "WebFetch(domain:github.com)",
+      "WebFetch(domain:raw.githubusercontent.com)",
+      "WebFetch(domain:python.langchain.com)",
+      "WebFetch(domain:docs.langchain.com)",
+      "WebFetch(domain:aurelio.ai)",
+      "WebFetch(domain:www.anthropic.com)",
+      "WebFetch(domain:docs.n8n.io)",
+      "WebFetch(domain:docs.temporal.io)",
+      "WebFetch(domain:temporal.io)",
+      "WebFetch(domain:docs.anthropic.com)",
+      "WebFetch(domain:www.langchain.com)",
+      "WebFetch(domain:langchain-ai.github.io)"
+    ]
+  }
+}
