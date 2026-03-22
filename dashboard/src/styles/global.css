@@ -1,0 +1,414 @@
+/* Markdown Content Styles - Shared across all chat components */
+
+/* Headings */
+.markdown-content h1 {
+  font-size: 22px;
+  font-weight: 600;
+  color: #f5f5f5;
+  margin: 20px 0 12px 0;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #333;
+}
+
+.markdown-content h2 {
+  font-size: 18px;
+  font-weight: 600;
+  color: #f5f5f5;
+  margin: 18px 0 10px 0;
+}
+
+.markdown-content h3 {
+  font-size: 16px;
+  font-weight: 600;
+  color: #e5e5e5;
+  margin: 16px 0 8px 0;
+}
+
+.markdown-content h4 {
+  font-size: 15px;
+  font-weight: 600;
+  color: #e5e5e5;
+  margin: 14px 0 6px 0;
+}
+
+.markdown-content h5 {
+  font-size: 14px;
+  font-weight: 600;
+  color: #d5d5d5;
+  margin: 12px 0 4px 0;
+}
+
+.markdown-content h6 {
+  font-size: 13px;
+  font-weight: 600;
+  color: #aaa;
+  margin: 10px 0 4px 0;
+}
+
+/* Paragraphs and text */
+.markdown-content p {
+  margin: 8px 0;
+}
+
+.markdown-content strong {
+  font-weight: 600;
+  color: #fff;
+}
+
+.markdown-content em {
+  font-style: italic;
+  color: #ccc;
+}
+
+.markdown-content del,
+.markdown-content s {
+  text-decoration: line-through;
+  color: #888;
+}
+
+.markdown-content mark {
+  background: rgba(217, 119, 87, 0.3);
+  color: #f5f5f5;
+  padding: 1px 4px;
+  border-radius: 3px;
+}
+
+.markdown-content kbd {
+  background: #333;
+  border: 1px solid #444;
+  border-radius: 4px;
+  padding: 2px 6px;
+  font-family: 'SF Mono', Monaco, monospace;
+  font-size: 12px;
+  color: #e5e5e5;
+  box-shadow: 0 1px 0 #555;
+}
+
+.markdown-content sub,
+.markdown-content sup {
+  font-size: 75%;
+  line-height: 0;
+  position: relative;
+  vertical-align: baseline;
+}
+
+.markdown-content sup {
+  top: -0.5em;
+}
+
+.markdown-content sub {
+  bottom: -0.25em;
+}
+
+.markdown-content abbr {
+  text-decoration: underline dotted;
+  cursor: help;
+}
+
+/* Images */
+.markdown-content img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 8px;
+  margin: 12px 0;
+}
+
+/* Unordered Lists - Styled Bullets */
+.markdown-content ul {
+  list-style: none;
+  margin: 12px 0;
+  padding-left: 0;
+}
+
+.markdown-content ul li {
+  position: relative;
+  padding-left: 24px;
+  margin: 6px 0;
+  line-height: 1.6;
+}
+
+.markdown-content ul li::before {
+  content: '';
+  position: absolute;
+  left: 6px;
+  top: 10px;
+  width: 6px;
+  height: 6px;
+  background: #d97757;
+  border-radius: 50%;
+}
+
+.markdown-content ul ul {
+  margin: 4px 0;
+}
+
+.markdown-content ul ul li::before {
+  width: 5px;
+  height: 5px;
+  background: transparent;
+  border: 2px solid #d97757;
+}
+
+.markdown-content ul ul ul li::before {
+  width: 4px;
+  height: 4px;
+  background: #d97757;
+  border-radius: 2px;
+  transform: rotate(45deg);
+}
+
+/* Ordered Lists - Styled Numbers */
+.markdown-content ol {
+  list-style: none;
+  counter-reset: ol-counter;
+  margin: 12px 0;
+  padding-left: 0;
+}
+
+.markdown-content ol li {
+  position: relative;
+  padding-left: 32px;
+  margin: 6px 0;
+  line-height: 1.6;
+  counter-increment: ol-counter;
+}
+
+.markdown-content ol li::before {
+  content: counter(ol-counter);
+  position: absolute;
+  left: 0;
+  top: 2px;
+  width: 22px;
+  height: 22px;
+  background: linear-gradient(135deg, #d97757, #c45e3d);
+  border-radius: 50%;
+  color: white;
+  font-size: 12px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+.markdown-content ol ol {
+  counter-reset: ol-counter-2;
+  margin: 4px 0;
+}
+
+.markdown-content ol ol li {
+  counter-increment: ol-counter-2;
+  padding-left: 30px;
+}
+
+.markdown-content ol ol li::before {
+  content: counter(ol-counter-2, lower-alpha);
+  width: 20px;
+  height: 20px;
+  background: #333;
+  border: 1px solid #d97757;
+  border-radius: 50%;
+  font-size: 11px;
+}
+
+.markdown-content ol ol ol {
+  counter-reset: ol-counter-3;
+}
+
+.markdown-content ol ol ol li {
+  counter-increment: ol-counter-3;
+}
+
+.markdown-content ol ol ol li::before {
+  content: counter(ol-counter-3, lower-roman);
+  width: 20px;
+  border-radius: 4px;
+  font-size: 10px;
+}
+
+/* Nested list spacing */
+.markdown-content li > ul,
+.markdown-content li > ol {
+  margin: 4px 0;
+}
+
+/* Task list checkboxes */
+.markdown-content input[type="checkbox"] {
+  margin-right: 8px;
+  accent-color: #d97757;
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+}
+
+.markdown-content ul.contains-task-list {
+  list-style: none;
+  padding-left: 0;
+}
+
+.markdown-content li.task-list-item {
+  list-style: none;
+  padding-left: 8px;
+}
+
+.markdown-content li.task-list-item::before {
+  display: none;
+}
+
+/* Code blocks */
+.markdown-content code {
+  background: #2a2a2a;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-family: 'SF Mono', Monaco, 'Andale Mono', monospace;
+  font-size: 13px;
+  color: #f8f8f2;
+}
+
+.markdown-content pre {
+  background: #2a2a2a;
+  padding: 12px 16px;
+  border-radius: 8px;
+  overflow-x: auto;
+  margin: 12px 0;
+}
+
+.markdown-content pre code {
+  background: none;
+  padding: 0;
+  font-size: 13px;
+}
+
+/* Blockquotes */
+.markdown-content blockquote {
+  border-left: 3px solid #d97757;
+  padding: 8px 0 8px 16px;
+  margin: 12px 0;
+  color: #aaa;
+  background: rgba(217, 119, 87, 0.05);
+  border-radius: 0 6px 6px 0;
+}
+
+.markdown-content blockquote p {
+  margin: 4px 0;
+}
+
+/* Links */
+.markdown-content a {
+  color: #d97757;
+  text-decoration: none;
+  border-bottom: 1px solid transparent;
+  transition: border-color 0.2s;
+}
+
+.markdown-content a:hover {
+  border-bottom-color: #d97757;
+}
+
+/* Horizontal rule */
+.markdown-content hr {
+  border: none;
+  border-top: 1px solid #333;
+  margin: 16px 0;
+}
+
+/* Tables */
+.markdown-content table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 16px 0;
+  font-size: 14px;
+  background: #1f1f1f;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.markdown-content table thead {
+  background: #2a2a2a;
+}
+
+.markdown-content table th {
+  padding: 12px 16px;
+  text-align: left;
+  font-weight: 600;
+  color: #f5f5f5;
+  border-bottom: 2px solid #404040;
+  text-transform: uppercase;
+  font-size: 12px;
+  letter-spacing: 0.5px;
+}
+
+.markdown-content table td {
+  padding: 12px 16px;
+  border-bottom: 1px solid #333;
+  color: #d5d5d5;
+  vertical-align: top;
+}
+
+.markdown-content table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.markdown-content table tbody tr:hover {
+  background: #252525;
+}
+
+.markdown-content table code {
+  background: #2a2a2a;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 12px;
+}
+
+/* Collapsible sections */
+.markdown-content details {
+  background: #252525;
+  border: 1px solid #333;
+  border-radius: 8px;
+  padding: 12px 16px;
+  margin: 12px 0;
+}
+
+.markdown-content details[open] {
+  background: #2a2a2a;
+}
+
+.markdown-content summary {
+  cursor: pointer;
+  font-weight: 500;
+  color: #d97757;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.markdown-content summary::before {
+  content: '▶';
+  font-size: 10px;
+  transition: transform 0.2s;
+}
+
+.markdown-content details[open] summary::before {
+  transform: rotate(90deg);
+}
+
+.markdown-content summary::-webkit-details-marker {
+  display: none;
+}
+
+/* Definition lists */
+.markdown-content dl {
+  margin: 12px 0;
+}
+
+.markdown-content dt {
+  font-weight: 600;
+  color: #f5f5f5;
+  margin-top: 8px;
+}
+
+.markdown-content dd {
+  margin-left: 20px;
+  color: #aaa;
+}

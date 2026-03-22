@@ -15,7 +15,10 @@
       "WebFetch(domain:temporal.io)",
       "WebFetch(domain:docs.anthropic.com)",
       "WebFetch(domain:www.langchain.com)",
-      "WebFetch(domain:langchain-ai.github.io)"
+      "WebFetch(domain:langchain-ai.github.io)",
+      "WebFetch(domain:docs.crewai.com)",
+      "WebFetch(domain:microsoft.github.io)",
+      "WebFetch(domain:martinfowler.com)"
     ]
   }
 }

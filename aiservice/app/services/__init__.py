@@ -7,6 +7,17 @@ from app.services.code_embedding_service import CodeEmbeddingService, get_code_e
 from app.services.code_parser_service import CodeParserService, get_code_parser_service
 from app.services.repo_ingestion_service import RepoIngestionService, get_repo_ingestion_service
 from app.services.hybrid_retriever_service import HybridRetriever, get_hybrid_retriever
+from app.services.llm_service import LLMService, get_llm_service, reset_llm_service
+from app.services.llm import (
+    BaseLLMProvider,
+    LLMConfig,
+    LLMResponse,
+    ToolDefinition,
+    ChatCompletionsProvider,
+    OllamaProvider,
+    get_provider,
+    list_providers,
+)
 
 __all__ = [
     "EmbeddingService",
@@ -23,4 +34,16 @@ __all__ = [
     "get_repo_ingestion_service",
     "HybridRetriever",
     "get_hybrid_retriever",
+    # LLM
+    "LLMService",
+    "get_llm_service",
+    "reset_llm_service",
+    "BaseLLMProvider",
+    "LLMConfig",
+    "LLMResponse",
+    "ToolDefinition",
+    "ChatCompletionsProvider",
+    "OllamaProvider",
+    "get_provider",
+    "list_providers",
 ]

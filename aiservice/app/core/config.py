@@ -144,6 +144,43 @@ class Settings(BaseSettings):
         alias="CODE_COLLECTION_NAME",
     )
 
+    # LLM Configuration
+    llm_provider: str = Field(
+        default="chat-completions",
+        description="LLM provider type (chat-completions, ollama)",
+        alias="LLM_PROVIDER",
+    )
+    llm_model: str = Field(
+        default="glm-latest",
+        description="LLM model name",
+        alias="LLM_MODEL",
+    )
+    llm_api_url: str = Field(
+        default="https://grid.ai.juspay.net/v1",
+        description="LLM API base URL",
+        alias="LLM_API_URL",
+    )
+    llm_api_key: str | None = Field(
+        default=None,
+        description="LLM API key (optional for local models)",
+        alias="LLM_API_KEY",
+    )
+    llm_temperature: float = Field(
+        default=0.7,
+        description="Default LLM temperature",
+        alias="LLM_TEMPERATURE",
+    )
+    llm_max_tokens: int = Field(
+        default=2000,
+        description="Default max tokens for LLM responses",
+        alias="LLM_MAX_TOKENS",
+    )
+    llm_timeout: float = Field(
+        default=120.0,
+        description="LLM request timeout in seconds",
+        alias="LLM_TIMEOUT",
+    )
+
 
 @lru_cache
 def get_settings() -> Settings:

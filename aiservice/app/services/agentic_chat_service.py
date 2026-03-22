@@ -4,7 +4,8 @@ import json
 from typing import Any, AsyncGenerator, Optional
 
 from app.core.logging import get_logger
-from app.services.llm_service import get_llm_service
+from app.services.llm_service import get_llm_service, LLMService
+from app.services.llm import ToolDefinition
 from app.tools import get_tools, BaseTool
 from app.prompts import format_system_prompt
 
@@ -22,7 +23,7 @@ TOOL_DISPLAY_INFO = {
 class AgenticChatService:
     """ReAct-style agent with tool use."""
 
-    MAX_ITERATIONS = 3
+    MAX_ITERATIONS = 30
 
     def __init__(self, qdrant, neo4j):
         """Initialize with database managers.
@@ -39,9 +40,16 @@ class AgenticChatService:
         self.tools = get_tools(qdrant, neo4j)
         self.tool_map = {tool.name: tool for tool in self.tools}
 
-    def _get_tool_definitions(self) -> list[dict]:
-        """Get tool definitions for LLM API (OpenAI format)."""
-        return [tool.to_openai_format() for tool in self.tools]
+    def _get_tool_definitions(self) -> list[ToolDefinition]:
+        """Get tool definitions for LLM API."""
+        return [
+            ToolDefinition(
+                name=tool.name,
+                description=tool.description,
+                parameters=tool.parameters,
+            )
+            for tool in self.tools
+        ]
 
     async def chat(
         self,
@@ -137,17 +145,18 @@ class AgenticChatService:
         for iteration in range(self.MAX_ITERATIONS):
             logger.info(f"Agentic iteration {iteration + 1}/{self.MAX_ITERATIONS}")
 
-            # Call LLM with tools (using OpenAI-compatible API)
-            response = await self._generate_with_tools(
+            # Call LLM with tools using modular service
+            response = await self.llm.generate_with_tools(
                 messages=messages,
                 system_prompt=system_prompt,
+                tools=self._get_tool_definitions(),
                 temperature=temperature,
             )
 
-            logger.info(f"LLM response keys: {response.keys() if isinstance(response, dict) else 'not dict'}")
+            logger.info(f"LLM response received, has tool_calls: {bool(response.tool_calls)}")
 
             # Check for tool calls
-            tool_calls = self._extract_tool_calls(response)
+            tool_calls = response.tool_calls
 
             if not tool_calls:
                 # No tools = LLM is done, return final answer
@@ -155,7 +164,7 @@ class AgenticChatService:
                 yield {
                     "type": "complete",
                     "data": {
-                        "response": self._extract_text(response),
+                        "response": response.content,
                         "tool_calls": all_tool_calls,
                         "sources": sources,
                     }
@@ -167,11 +176,11 @@ class AgenticChatService:
             # Add assistant message to history (with tool_calls for context)
             assistant_msg = {
                 "role": "assistant",
-                "content": self._extract_text(response) or None,
+                "content": response.content or None,
             }
-            # Include tool_calls in the message for proper context
-            if response.get("tool_calls"):
-                assistant_msg["tool_calls"] = response["tool_calls"]
+            # Include raw tool_calls for proper message format
+            if response.raw.get("message", {}).get("tool_calls"):
+                assistant_msg["tool_calls"] = response.raw["message"]["tool_calls"]
             messages.append(assistant_msg)
 
             # Execute tools and collect results
@@ -244,100 +253,6 @@ class AgenticChatService:
                 "sources": sources,
             }
         }
-
-    async def _generate_with_tools(
-        self,
-        messages: list[dict],
-        system_prompt: str,
-        temperature: float,
-    ) -> str:
-        """Generate response with tool calling support.
-
-        This method makes a direct API call with tools enabled.
-
-        Args:
-            messages: Conversation messages
-            system_prompt: System prompt
-            temperature: Sampling temperature
-
-        Returns:
-            Raw response string (may contain tool call JSON)
-        """
-        import httpx
-        import os
-
-        api_key = os.getenv("LLM_API_KEY", "sk-mU0z1ROycHdqLqt6nWQaMA")
-        api_url = os.getenv("LLM_API_URL", "https://grid.ai.juspay.net/v1/chat/completions")
-        model = os.getenv("LLM_MODEL", "glm-latest")
-
-        headers = {
-            "Authorization": f"Bearer {api_key}",
-            "Content-Type": "application/json",
-        }
-
-        payload = {
-            "model": model,
-            "messages": [
-                {"role": "system", "content": system_prompt},
-                *messages,
-            ],
-            "temperature": temperature,
-            "max_tokens": 2000,
-            "tools": self._get_tool_definitions(),
-            "tool_choice": "auto",
-        }
-
-        # Debug: log tools being sent
-        tool_names = [t["function"]["name"] for t in payload["tools"]]
-        logger.info(f"Sending to LLM with tools: {tool_names}")
-
-        async with httpx.AsyncClient(timeout=120.0) as client:
-            response = await client.post(api_url, json=payload, headers=headers)
-            response.raise_for_status()
-            data = response.json()
-
-            logger.info(f"LLM API response keys: {data.keys()}")
-            message = data["choices"][0]["message"]
-            logger.info(f"Message keys: {message.keys()}, has tool_calls: {'tool_calls' in message}")
-
-            # Log the actual content if no tool calls
-            if "tool_calls" not in message or not message["tool_calls"]:
-                logger.info(f"LLM content response: {message.get('content', '')[:500]}")
-
-            # Return the full message object for parsing
-            return message
-
-    def _extract_tool_calls(self, response: dict) -> list[dict]:
-        """Extract tool calls from LLM response.
-
-        Args:
-            response: Message dict from LLM
-
-        Returns:
-            List of tool call dicts with name, arguments, and id
-        """
-        tool_calls = []
-
-        if "tool_calls" in response and response["tool_calls"]:
-            for tc in response["tool_calls"]:
-                tool_calls.append({
-                    "id": tc.get("id"),
-                    "name": tc.get("function", {}).get("name"),
-                    "arguments": json.loads(tc.get("function", {}).get("arguments", "{}")),
-                })
-
-        return tool_calls
-
-    def _extract_text(self, response: dict) -> str:
-        """Extract text content from LLM response.
-
-        Args:
-            response: Message dict from LLM
-
-        Returns:
-            Text content string
-        """
-        return response.get("content", "") or ""
 
     def _extract_sources(self, result: str) -> list[dict]:
         """Extract source references from search results.
@@ -450,33 +365,12 @@ Make responses feel like they come from a knowledgeable human expert, not a retr
 ## Question
 {query}"""
 
-        import httpx
-        import os
-
-        api_key = os.getenv("LLM_API_KEY", "sk-mU0z1ROycHdqLqt6nWQaMA")
-        api_url = os.getenv("LLM_API_URL", "https://grid.ai.juspay.net/v1/chat/completions")
-        model = os.getenv("LLM_MODEL", "glm-latest")
-
-        headers = {
-            "Authorization": f"Bearer {api_key}",
-            "Content-Type": "application/json",
-        }
-
-        payload = {
-            "model": model,
-            "messages": [
-                {"role": "system", "content": synthesis_prompt},
-                {"role": "user", "content": query},
-            ],
-            "temperature": 0.7,
-            "max_tokens": 2000,
-        }
-
-        async with httpx.AsyncClient(timeout=120.0) as client:
-            response = await client.post(api_url, json=payload, headers=headers)
-            response.raise_for_status()
-            data = response.json()
-            return data["choices"][0]["message"]["content"]
+        return await self.llm.generate(
+            system_message=synthesis_prompt,
+            prompt=query,
+            temperature=0.7,
+            max_tokens=2000,
+        )
 
     def _compact_messages(self, messages: list[dict]) -> list[dict]:
         """Remove old tool results to prevent context rot.
