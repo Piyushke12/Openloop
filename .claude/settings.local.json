@@ -18,7 +18,15 @@
       "WebFetch(domain:langchain-ai.github.io)",
       "WebFetch(domain:docs.crewai.com)",
       "WebFetch(domain:microsoft.github.io)",
-      "WebFetch(domain:martinfowler.com)"
+      "WebFetch(domain:martinfowler.com)",
+      "WebFetch(domain:platform.openai.com)",
+      "WebFetch(domain:docs.cohere.com)",
+      "WebFetch(domain:cookbook.openai.com)",
+      "WebFetch(domain:developers.openai.com)",
+      "WebFetch(domain:docs.browser-use.com)",
+      "WebFetch(domain:browser-use.com)",
+      "WebFetch(domain:blog.langchain.dev)",
+      "WebFetch(domain:blog.langchain.com)"
     ]
   }
 }
