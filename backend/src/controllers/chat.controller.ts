@@ -37,28 +37,28 @@ export const chatController = {
   /**
    * Get a single chat by ID
    */
-  async getChat(req: Request, res: Response) {
+  async getChat(req: Request, res: Response): Promise<Response> {
     try {
-      const { chatId } = req.params;
+      const chatId = req.params.chatId as string;
       const chat = await chatService.getChat(chatId);
 
       if (!chat) {
         return res.status(404).json({ success: false, error: 'Chat not found' });
       }
 
-      res.json({ success: true, data: chat });
+      return res.json({ success: true, data: chat });
     } catch (error) {
       logger.error('Failed to get chat:', error);
-      res.status(500).json({ success: false, error: 'Failed to get chat' });
+      return res.status(500).json({ success: false, error: 'Failed to get chat' });
     }
   },
 
   /**
    * Get messages for a chat
    */
-  async getMessages(req: Request, res: Response) {
+  async getMessages(req: Request, res: Response): Promise<Response> {
     try {
-      const { chatId } = req.params;
+      const chatId = req.params.chatId as string;
       const limit = parseInt(req.query.limit as string) || 50;
       const offset = parseInt(req.query.offset as string) || 0;
 
@@ -68,19 +68,19 @@ export const chatController = {
       }
 
       const messages = await chatService.getMessages(chatId, limit, offset);
-      res.json({ success: true, data: { chatId, messages, limit, offset } });
+      return res.json({ success: true, data: { chatId, messages, limit, offset } });
     } catch (error) {
       logger.error('Failed to get messages:', error);
-      res.status(500).json({ success: false, error: 'Failed to get messages' });
+      return res.status(500).json({ success: false, error: 'Failed to get messages' });
     }
   },
 
   /**
    * Send a message in a chat
    */
-  async sendMessage(req: Request, res: Response) {
+  async sendMessage(req: Request, res: Response): Promise<Response> {
     try {
-      const { chatId } = req.params;
+      const chatId = req.params.chatId as string;
       const { content, role = 'user', metadata } = req.body;
 
       const chat = await chatService.getChat(chatId);
@@ -112,7 +112,7 @@ export const chatController = {
         }
       }
 
-      res.status(201).json({
+      return res.status(201).json({
         success: true,
         data: {
           ...message,
@@ -121,14 +121,14 @@ export const chatController = {
       });
     } catch (error) {
       logger.error('Failed to send message:', error);
-      res.status(500).json({ success: false, error: 'Failed to send message' });
+      return res.status(500).json({ success: false, error: 'Failed to send message' });
     }
   },
 
   /**
    * Chat with AI (creates or continues a chat)
    */
-  async chat(req: Request, res: Response) {
+  async chat(req: Request, res: Response): Promise<Response> {
     try {
       const {
         chatId,
@@ -214,7 +214,7 @@ export const chatController = {
         }
       }
 
-      res.json({
+      return res.json({
         success: true,
         data: {
           chat_id: chat.id,
@@ -228,42 +228,42 @@ export const chatController = {
       });
     } catch (error) {
       logger.error('Chat failed:', error);
-      res.status(500).json({ success: false, error: 'Chat failed' });
+      return res.status(500).json({ success: false, error: 'Chat failed' });
     }
   },
 
   /**
    * Update chat (title, summary)
    */
-  async updateChat(req: Request, res: Response) {
+  async updateChat(req: Request, res: Response): Promise<Response> {
     try {
-      const { chatId } = req.params;
+      const chatId = req.params.chatId as string;
       const { title, summary } = req.body;
 
       const chat = await chatService.updateChat(chatId, { title, summary });
-      res.json({ success: true, data: chat });
+      return res.json({ success: true, data: chat });
     } catch (error) {
       logger.error('Failed to update chat:', error);
-      res.status(500).json({ success: false, error: 'Failed to update chat' });
+      return res.status(500).json({ success: false, error: 'Failed to update chat' });
     }
   },
 
   /**
    * Delete a chat
    */
-  async deleteChat(req: Request, res: Response) {
+  async deleteChat(req: Request, res: Response): Promise<Response> {
     try {
-      const { chatId } = req.params;
+      const chatId = req.params.chatId as string;
 
       // Delete from PostgreSQL (cascades to messages, sessions)
       await prisma.chat.delete({
         where: { id: chatId },
       });
 
-      res.json({ success: true, data: { status: 'deleted' } });
+      return res.json({ success: true, data: { status: 'deleted' } });
     } catch (error) {
       logger.error('Failed to delete chat:', error);
-      res.status(500).json({ success: false, error: 'Failed to delete chat' });
+      return res.status(500).json({ success: false, error: 'Failed to delete chat' });
     }
   },
 };

@@ -341,10 +341,19 @@ async def chat_stream(request: ChatRequest):
                 max_parallel_agents=5,
             )
 
-            # Create orchestration context
+            import asyncio
+
+            # Use a queue for true streaming - events yielded immediately as they occur
+            event_queue = asyncio.Queue()
+
+            async def event_callback(event):
+                await event_queue.put(event)
+
+            # Create orchestration context WITH event callback for streaming
             context = OrchestrationContext(
                 session_id=str(uuid.uuid4()),
                 repository_id=request.repository_id,
+                event_callback=event_callback,
             )
 
             # Initialize context
@@ -370,14 +379,6 @@ async def chat_stream(request: ChatRequest):
                 messages=messages,
                 repository_id=request.repository_id,
             )
-
-            import asyncio
-
-            # Use a queue for true streaming - events yielded immediately as they occur
-            event_queue = asyncio.Queue()
-
-            async def event_callback(event):
-                await event_queue.put(event)
 
             # Track completion
             orchestrator_task = None

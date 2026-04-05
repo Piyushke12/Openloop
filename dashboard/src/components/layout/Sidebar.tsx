@@ -15,12 +15,18 @@ export default function Sidebar() {
       {/* Logo */}
       <div style={{ padding: '20px 16px', marginBottom: '8px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <div style={{ width: '28px', height: '28px', borderRadius: '50%', backgroundColor: '#d97757', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <svg viewBox="0 0 24 24" style={{ width: '16px', height: '16px', color: 'white' }} fill="currentColor">
-              <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/>
+          <div style={{ width: '28px', height: '28px', borderRadius: '50%', backgroundColor: '#1a1a1a', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <svg viewBox="0 0 174.825 174.825" style={{ width: '20px', height: '20px' }} fill="white">
+              <path d="M89.383,68.914c-0.685,1.756-3.623,1.863-4.122,0c-0.49-1.867-6.254-20.734-6.254-20.734l-3.602,23.401
+                c0,0-0.07,10.376-5.824,10.412c-4.984,1.297-19.205,2.214-23.407,0c-3.051-1.607-19.263-7.885-19.229-20.052
+                C26.97,49.252,29.29,24.192,75.019,0C-19.777,18.2-26.56,150.305,70.903,173.432c-30.229-19.103-39.053-40.658-41.196-49.542
+                c-2.825-11.618,1.833-26.927,15.095-26.927c12.666,0,42.475,5.262,42.475,61.343c0-56.105,30.573-61.343,41.303-61.343
+                c12.477,0,19.388,15.418,15.119,29.68c-4.274,14.26-19.918,37.983-41.211,48.183c100.021-22.365,90.612-158.534,0-174.819
+                c2.046,1.379,51.977,24.88,46.703,61.942c-1.777,10.912-7.702,18.237-13.73,20.051c-6.028,1.815-27.779,1.678-30.416,0
+                c-2.624-1.674-5.163-6.752-5.492-10.412c-0.329-3.653-3.593-23.4-3.593-23.4S90.063,67.148,89.383,68.914z"/>
             </svg>
           </div>
-          <span style={{ fontSize: '15px', fontWeight: 500, color: '#e5e5e5' }}>AI Platform</span>
+          <span style={{ fontSize: '15px', fontWeight: 500, color: '#e5e5e5' }}>Open Wing</span>
         </div>
       </div>
 

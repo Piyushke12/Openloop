@@ -6,13 +6,12 @@ import type { ToolStatus, AgentStatus } from '@/hooks/use-chat-stream';
 
 interface ExtendedChatContainerProps extends ChatContainerProps {
   currentTool?: ToolStatus | null;
-  toolHistory?: ToolStatus[];
   currentAgent?: AgentStatus | null;
   agentHistory?: AgentStatus[];
   chatId?: string;
 }
 
-export default function ChatContainer({ messages, isLoading, onSend, currentTool, toolHistory, currentAgent, agentHistory, chatId }: ExtendedChatContainerProps) {
+export default function ChatContainer({ messages, isLoading, onSend, currentTool, currentAgent, agentHistory, chatId }: ExtendedChatContainerProps) {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const [inputValue, setInputValue] = useState('');

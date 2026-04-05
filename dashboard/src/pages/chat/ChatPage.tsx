@@ -67,12 +67,23 @@ export default function ChatPage() {
     sources?: any[];
   }>>([]);
 
-  // Loading and tool state
-  const [isLoading, setIsLoading] = useState(false);
-  const [currentTool, setCurrentTool] = useState<ToolStatus | null>(null);
-  const [toolHistory, setToolHistory] = useState<ToolStatus[]>([]);
-  const [currentAgent, setCurrentAgent] = useState<AgentStatus | null>(null);
-  const [agentHistory, setAgentHistory] = useState<AgentStatus[]>([]);
+  // Per-chat loading and agent state
+  const [chatStates, setChatStates] = useState<Record<string, {
+    isLoading: boolean;
+    currentTool: ToolStatus | null;
+    toolHistory: ToolStatus[];
+    currentAgent: AgentStatus | null;
+    agentHistory: AgentStatus[];
+  }>>({});
+
+  // Ref to track latest chatStates for use in async callbacks
+  const chatStatesRef = useRef(chatStates);
+  useEffect(() => {
+    chatStatesRef.current = chatStates;
+  }, [chatStates]);
+
+  // Ref to track which chat is being processed (for async completion handling)
+  const activeChatIdRef = useRef<string | null>(null);
 
   // Delete dialog state
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -80,6 +91,33 @@ export default function ChatPage() {
 
   // Ref for empty state input
   const emptyStateInputRef = useRef<HTMLTextAreaElement>(null);
+
+  // Helper to get current chat state (reads from ref to avoid stale closure)
+  const getChatState = useCallback((id: string | null | undefined) => {
+    if (!id) return {
+      isLoading: false,
+      currentTool: null as ToolStatus | null,
+      toolHistory: [] as ToolStatus[],
+      currentAgent: null as AgentStatus | null,
+      agentHistory: [] as AgentStatus[],
+    };
+    const state = chatStatesRef.current[id];
+    return {
+      isLoading: state?.isLoading ?? false,
+      currentTool: state?.currentTool ?? null,
+      toolHistory: state?.toolHistory ?? [],
+      currentAgent: state?.currentAgent ?? null,
+      agentHistory: state?.agentHistory ?? [],
+    };
+  }, []);
+
+  // Helper to update chat state
+  const updateChatState = (id: string, updates: Partial<typeof chatStates[string]>) => {
+    setChatStates(prev => ({
+      ...prev,
+      [id]: { ...getChatState(id), ...updates },
+    }));
+  };
 
   // Auto-focus empty state input when no chat selected
   useEffect(() => {
@@ -155,13 +193,21 @@ export default function ChatPage() {
   };
 
   const handleSendMessage = useCallback(async (content: string) => {
-    if (!content.trim() || isLoading) return;
+    const targetChatId = chatId;
+    if (!content.trim() || getChatState(targetChatId).isLoading) return;
 
-    setIsLoading(true);
-    setCurrentTool(null);
-    setToolHistory([]);
-    setCurrentAgent(null);
-    setAgentHistory([]);
+    // Initialize/clear state for this specific chat
+    if (targetChatId) {
+      updateChatState(targetChatId, {
+        isLoading: true,
+        currentTool: null,
+        toolHistory: [],
+        currentAgent: null,
+        agentHistory: [],
+      });
+    }
+
+    // Note: activeChatIdRef will be set after we have the actual chat ID (for new chats)
 
     // Add user message immediately
     const userMessage = {
@@ -183,7 +229,19 @@ export default function ChatPage() {
         currentChatId = chatResponse.data.id;
         setChats((prev) => [chatResponse.data, ...prev]);
         navigate(`/chat/${currentChatId}`, { replace: true });
+
+        // Initialize state for the new chat
+        updateChatState(currentChatId, {
+          isLoading: true,
+          currentTool: null,
+          toolHistory: [],
+          currentAgent: null,
+          agentHistory: [],
+        });
       }
+
+      // Set this chat as active for async completion tracking
+      activeChatIdRef.current = currentChatId;
 
       // Save user message to backend
       await backendClient.post(`/chats/${currentChatId}/messages`, {
@@ -229,36 +287,46 @@ export default function ChatPage() {
             try {
               const event = JSON.parse(data);
 
-              // Handle agent events
+              // Handle agent events - scoped to the chat being processed
+              const processingChatId = activeChatIdRef.current;
+              if (!processingChatId) continue;
+
               if (event.type === 'agent_start') {
                 const agentStatus: AgentStatus = {
                   agent: event.agent_name,
                   label: AGENT_LABELS[event.agent_name] || event.agent_name,
                   status: 'running',
                 };
-                setCurrentAgent(agentStatus);
-                setAgentHistory((prev) => [...prev, agentStatus]);
+                const currentState = getChatState(processingChatId);
+                updateChatState(processingChatId, {
+                  currentAgent: agentStatus,
+                  agentHistory: [...currentState.agentHistory, agentStatus],
+                });
               } else if (event.type === 'agent_end') {
-                setAgentHistory((prev) =>
-                  prev.map((a) =>
-                    a.agent === event.agent_name ? { ...a, status: 'complete' as const } : a
-                  )
+                const currentState = getChatState(processingChatId);
+                const updatedHistory = currentState.agentHistory.map((a) =>
+                  a.agent === event.agent_name ? { ...a, status: 'complete' as const } : a
                 );
-                setCurrentAgent(null);
+                updateChatState(processingChatId, {
+                  agentHistory: updatedHistory,
+                  currentAgent: null,
+                });
               } else if (event.type === 'handoff') {
                 console.log(`Handoff: ${event.from_agent} -> ${event.to_agent}`);
               } else if (event.type === 'tool_start') {
-                setCurrentTool({
-                  tool: event.tool,
-                  label: TOOL_LABELS[event.tool] || event.label || event.tool,
-                  status: 'running',
+                updateChatState(processingChatId, {
+                  currentTool: {
+                    tool: event.tool,
+                    label: TOOL_LABELS[event.tool] || event.label || event.tool,
+                    status: 'running',
+                  },
                 });
               } else if (event.type === 'tool_end') {
-                setToolHistory((prev) => [
-                  ...prev,
-                  { tool: event.tool, label: TOOL_LABELS[event.tool] || event.tool, status: 'complete' },
-                ]);
-                setCurrentTool(null);
+                const currentState = getChatState(processingChatId);
+                updateChatState(processingChatId, {
+                  toolHistory: [...currentState.toolHistory, { tool: event.tool, label: TOOL_LABELS[event.tool] || event.tool, status: 'complete' }],
+                  currentTool: null,
+                });
               } else if (event.type === 'complete') {
                 finalResponse = event.data?.response || '';
                 if (event.data?.tool_calls) toolCalls.push(...event.data.tool_calls);
@@ -273,16 +341,21 @@ export default function ChatPage() {
         }
       }
 
-      // Add assistant response
-      if (finalResponse) {
-        const assistantMessage = {
-          id: generateId(),
-          role: 'assistant' as const,
-          content: finalResponse,
-          timestamp: new Date(),
-          sources: sources,
-        };
-        setMessages((prev) => [...prev, assistantMessage]);
+      // Add assistant response to the correct chat (may have switched)
+      if (finalResponse && activeChatIdRef.current) {
+        const targetChatId = activeChatIdRef.current;
+
+        // Only update visible messages if we're still on that chat
+        if (targetChatId === chatId) {
+          const assistantMessage = {
+            id: generateId(),
+            role: 'assistant' as const,
+            content: finalResponse,
+            timestamp: new Date(),
+            sources: sources,
+          };
+          setMessages((prev) => [...prev, assistantMessage]);
+        }
 
         // Save assistant response to backend (this also generates title for new chats)
         const messageResponse = await backendClient.post<{
@@ -311,21 +384,32 @@ export default function ChatPage() {
       loadChats();
     } catch (error) {
       console.error('Failed to send message:', error);
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: generateId(),
-          role: 'assistant',
-          content: 'Sorry, I encountered an error. Please try again.',
-          timestamp: new Date(),
-        },
-      ]);
+      const failedChatId = activeChatIdRef.current;
+      if (failedChatId && failedChatId === chatId) {
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: generateId(),
+            role: 'assistant',
+            content: 'Sorry, I encountered an error. Please try again.',
+            timestamp: new Date(),
+          },
+        ]);
+      }
     } finally {
-      setIsLoading(false);
-      setCurrentTool(null);
-      setCurrentAgent(null);
+      const finishedChatId = activeChatIdRef.current;
+      if (finishedChatId) {
+        updateChatState(finishedChatId, {
+          isLoading: false,
+          currentTool: null,
+          currentAgent: null,
+        });
+        // Refresh chat list to show updated state for background chats
+        loadChats();
+      }
+      activeChatIdRef.current = null;
     }
-  }, [chatId, messages, isLoading, navigate]);
+  }, [chatId, messages, navigate, getChatState]);
 
   const formatDate = (dateString: string) => {
     const date = new Date(dateString);
@@ -526,12 +610,12 @@ export default function ChatPage() {
         {selectedChat || messages.length > 0 ? (
           <ChatContainer
             messages={messages}
-            isLoading={isLoading}
+            isLoading={getChatState(chatId).isLoading}
             onSend={handleSendMessage}
-            currentTool={currentTool}
-            toolHistory={toolHistory}
-            currentAgent={currentAgent}
-            agentHistory={agentHistory}
+            currentTool={getChatState(chatId).currentTool}
+            toolHistory={getChatState(chatId).toolHistory}
+            currentAgent={getChatState(chatId).currentAgent}
+            agentHistory={getChatState(chatId).agentHistory}
             chatId={chatId}
           />
         ) : (

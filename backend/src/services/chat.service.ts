@@ -1,7 +1,7 @@
 import prisma from '../db/prisma';
 import { getRedisClient, chatKeys, TTL } from './redis.service';
 import logger from '../utils/logger';
-import type { Prisma, MessageType, ToolExecutionStatus } from '@prisma/client';
+import type { MessageType, ToolExecutionStatus } from '@prisma/client';
 
 // Types
 export interface Chat {
@@ -221,11 +221,22 @@ class ChatService {
       },
     });
 
+    // Map to Session interface (handling schema typo)
+    const sessionData: Session = {
+      id: session.id,
+      chatId,
+      status: session.status,
+      agentName: (session as any).agnetName || agentName,
+      repositoryId: session.repositoryId,
+      createdAt: session.createdAt,
+      updatedAt: session.updatedAt,
+    };
+
     // Cache in Redis
-    await this.cacheSession({ ...session, chatId });
+    await this.cacheSession(sessionData);
     await this.redis.sadd(chatKeys.pendingSessions(), session.id);
 
-    return session;
+    return sessionData;
   }
 
   async updateSessionStatus(sessionId: string, status: string): Promise<void> {
@@ -254,8 +265,13 @@ class ChatService {
     if (!chatSession) return null;
 
     const session: Session = {
-      ...chatSession.session,
+      id: chatSession.session.id,
       chatId: chatSession.chatId,
+      status: chatSession.session.status,
+      agentName: (chatSession.session as any).agnetName || null,
+      repositoryId: chatSession.session.repositoryId,
+      createdAt: chatSession.session.createdAt,
+      updatedAt: chatSession.session.updatedAt,
     };
 
     await this.cacheSession(session);
@@ -327,7 +343,7 @@ class ChatService {
   async generateChatTitle(userMessage: string, assistantResponse: string): Promise<string | null> {
     try {
       // Import here to avoid circular dependency
-      const { aiServiceClient } = await import('./aiservice.client');
+      const { aiServiceClient } = await import('./aiservice.client.js');
       const title = await aiServiceClient.generateChatTitle(userMessage, assistantResponse);
       logger.info(`Generated chat title: "${title}"`);
       return title;
@@ -358,6 +374,7 @@ class ChatService {
     const data = await this.redis.hgetall(key);
 
     if (!data || Object.keys(data).length === 0) return null;
+    if (!data.id || !data.createdAt) return null;
 
     return {
       id: data.id,
@@ -446,6 +463,7 @@ class ChatService {
     const data = await this.redis.hgetall(key);
 
     if (!data || Object.keys(data).length === 0) return null;
+    if (!data.id || !data.chatId || !data.status || !data.createdAt) return null;
 
     return {
       id: data.id,

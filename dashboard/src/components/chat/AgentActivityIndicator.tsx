@@ -112,8 +112,6 @@ const AGENT_COLORS: Record<string, string> = {
   general: '#fbbf24',
 };
 
-const agentColor = '#d97757'; // Default fallback
-
 export default function AgentActivityIndicator({ agents }: AgentActivityIndicatorProps) {
   if (!agents || agents.length === 0) return null;
 

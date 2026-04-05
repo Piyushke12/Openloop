@@ -26,7 +26,9 @@
       "WebFetch(domain:docs.browser-use.com)",
       "WebFetch(domain:browser-use.com)",
       "WebFetch(domain:blog.langchain.dev)",
-      "WebFetch(domain:blog.langchain.com)"
+      "WebFetch(domain:blog.langchain.com)",
+      "WebFetch(domain:sdk.vercel.ai)",
+      "WebFetch(domain:ai-sdk.dev)"
     ]
   }
 }

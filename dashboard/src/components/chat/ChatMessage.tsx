@@ -3,15 +3,44 @@ import type { ChatMessageProps } from './ChatMessage.types';
 import { marked } from 'marked';
 import { Copy, Check } from 'lucide-react';
 
-// Configure marked to return HTML
+// Configure marked to return HTML synchronously
 marked.setOptions({
   breaks: true,
   gfm: true,
+  async: false,
 });
+
+// Pre-process markdown to fix nested list formatting
+// Converts numbered sub-items under a parent (ending with :) to indented bullets
+function preprocessMarkdown(text: string): string {
+  const parentPattern = /^\d+\.\s+[^:]+:/m;
+  const lines = text.split('\n');
+  const result: string[] = [];
+  let inSublist = false;
+
+  for (const line of lines) {
+    const isNumberedItem = /^\d+\.\s+/.test(line);
+    const isParent = parentPattern.test(line);
+
+    if (isParent) {
+      inSublist = true;
+      result.push(line);
+    } else if (inSublist && isNumberedItem) {
+      // Convert to bullet
+      result.push(line.replace(/^\d+\.\s+/, '  - '));
+    } else {
+      inSublist = false;
+      result.push(line);
+    }
+  }
+
+  return result.join('\n');
+}
 
 function renderMarkdown(text: string): string {
   try {
-    return marked.parse(text) as string;
+    const processed = preprocessMarkdown(text);
+    return marked.parse(processed) as string;
   } catch {
     return text;
   }

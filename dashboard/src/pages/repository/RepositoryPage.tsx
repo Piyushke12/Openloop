@@ -22,6 +22,7 @@ interface Repository {
   id: string;
   name: string;
   url: string;
+  description?: string;
   branch: string;
   status: string;
   fileCount: number;
@@ -285,7 +286,7 @@ export default function RepositoryPage() {
       }
 
       if (finalData) {
-        setMessages(prev => [...prev, { role: 'assistant', content: finalData!.response || finalData!.message || '' }]);
+        setMessages(prev => [...prev, { role: 'assistant', content: finalData!.message || '' }]);
       }
     } catch (error) {
       console.error('Chat error:', error);
