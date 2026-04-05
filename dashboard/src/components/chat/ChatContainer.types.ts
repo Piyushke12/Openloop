@@ -8,4 +8,5 @@ export interface ChatContainerProps {
   onClear?: () => void;
   currentTool?: ToolStatus | null;
   toolHistory?: ToolStatus[];
+  chatId?: string;
 }

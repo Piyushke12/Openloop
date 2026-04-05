@@ -1,146 +1,621 @@
-import { ChatContainer } from '@/components';
-import { useChatStream } from '@/hooks/use-chat-stream';
-import { useState } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import { marked } from 'marked';
+import { backendClient } from '@/services/backend-client';
+import { ChatContainer } from '@/components/chat';
+import { ConfirmDialog } from '@/components';
+import type { ToolStatus, AgentStatus } from '@/hooks/use-chat-stream';
 
-const SUGGESTIONS = [
-  { icon: '✍️', label: 'Write' },
-  { icon: '📚', label: 'Learn' },
-  { icon: '💻', label: 'Code' },
-  { icon: '🎯', label: 'Life stuff' },
-];
+// Configure marked for proper markdown rendering
+marked.setOptions({
+  breaks: true,
+  gfm: true,
+});
+
+interface Chat {
+  id: string;
+  title: string | null;
+  summary: string | null;
+  createdAt: string;
+  updatedAt: string | null;
+  messageCount?: number;
+}
+
+interface Message {
+  id: string;
+  role: string;
+  content: any;
+  createdAt: string;
+  metadata?: any;
+}
+
+// Tool labels for display
+const TOOL_LABELS: Record<string, string> = {
+  search_code: 'Searching code',
+  get_file_content: 'Reading file',
+  find_related: 'Finding related',
+  web_search: 'Searching web',
+};
+
+// Agent labels for display
+const AGENT_LABELS: Record<string, string> = {
+  luffy: 'Luffy (Assistant)',
+  browser: 'Browser Agent',
+  repo: 'Repo Agent',
+};
+
+// Generate unique ID
+const generateId = () => `${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
 
 export default function ChatPage() {
-  const { messages, isLoading, currentTool, toolHistory, sendMessage } = useChatStream();
-  const [inputValue, setInputValue] = useState('');
-  const [isFocused, setIsFocused] = useState(false);
+  const navigate = useNavigate();
+  const { chatId } = useParams<{ chatId: string }>();
+  const AI_SERVICE_URL = 'http://localhost:6895';
 
-  const handleSend = () => {
-    if (inputValue.trim() && !isLoading) {
-      sendMessage(inputValue.trim());
-      setInputValue('');
+  // Chat list state
+  const [chats, setChats] = useState<Chat[]>([]);
+  const [selectedChat, setSelectedChat] = useState<Chat | null>(null);
+  const [isLoadingChats, setIsLoadingChats] = useState(true);
+  const [searchQuery, setSearchQuery] = useState('');
+
+  // Messages state (for ChatContainer)
+  const [messages, setMessages] = useState<Array<{
+    id: string;
+    role: 'user' | 'assistant';
+    content: string;
+    timestamp: Date;
+    sources?: any[];
+  }>>([]);
+
+  // Loading and tool state
+  const [isLoading, setIsLoading] = useState(false);
+  const [currentTool, setCurrentTool] = useState<ToolStatus | null>(null);
+  const [toolHistory, setToolHistory] = useState<ToolStatus[]>([]);
+  const [currentAgent, setCurrentAgent] = useState<AgentStatus | null>(null);
+  const [agentHistory, setAgentHistory] = useState<AgentStatus[]>([]);
+
+  // Delete dialog state
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [chatToDelete, setChatToDelete] = useState<string | null>(null);
+
+  // Ref for empty state input
+  const emptyStateInputRef = useRef<HTMLTextAreaElement>(null);
+
+  // Auto-focus empty state input when no chat selected
+  useEffect(() => {
+    if (!chatId && !selectedChat) {
+      emptyStateInputRef.current?.focus();
+    }
+  }, [chatId, selectedChat]);
+
+  // Load chats on mount
+  useEffect(() => {
+    loadChats();
+  }, []);
+
+  // Load selected chat when chatId changes
+  useEffect(() => {
+    if (chatId) {
+      loadChat(chatId);
+    } else {
+      setSelectedChat(null);
+      setMessages([]);
+    }
+  }, [chatId]);
+
+  const loadChats = async () => {
+    setIsLoadingChats(true);
+    try {
+      const response = await backendClient.get<{ chats: Chat[] }>('/chats');
+      setChats(response.data?.chats || []);
+    } catch (error) {
+      console.error('Failed to load chats:', error);
+    } finally {
+      setIsLoadingChats(false);
     }
   };
 
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      handleSend();
+  const loadChat = async (id: string) => {
+    try {
+      // Load chat details
+      const chatResponse = await backendClient.get<Chat>(`/chats/${id}`);
+      if (chatResponse.data) {
+        setSelectedChat(chatResponse.data);
+      }
+
+      // Load messages
+      const messagesResponse = await backendClient.get<{ messages: Message[] }>(`/chats/${id}/messages`);
+      if (messagesResponse.data?.messages) {
+        const formattedMessages = messagesResponse.data.messages.map((m) => ({
+          id: m.id || generateId(),
+          role: m.role as 'user' | 'assistant',
+          content: typeof m.content === 'string' ? m.content : m.content?.text || '',
+          timestamp: new Date(m.createdAt),
+          sources: m.metadata?.sources,
+        }));
+        setMessages(formattedMessages);
+      }
+    } catch (error) {
+      console.error('Failed to load chat:', error);
     }
   };
+
+  const createNewChat = async () => {
+    try {
+      const response = await backendClient.post<Chat>('/chats', {
+        title: 'New Chat',
+      });
+      if (response.data) {
+        setChats((prev) => [response.data, ...prev]);
+        navigate(`/chat/${response.data.id}`);
+      }
+    } catch (error) {
+      console.error('Failed to create chat:', error);
+    }
+  };
+
+  const handleSendMessage = useCallback(async (content: string) => {
+    if (!content.trim() || isLoading) return;
+
+    setIsLoading(true);
+    setCurrentTool(null);
+    setToolHistory([]);
+    setCurrentAgent(null);
+    setAgentHistory([]);
+
+    // Add user message immediately
+    const userMessage = {
+      id: generateId(),
+      role: 'user' as const,
+      content: content.trim(),
+      timestamp: new Date(),
+    };
+    setMessages((prev) => [...prev, userMessage]);
+
+    try {
+      let currentChatId = chatId;
+
+      // Create new chat if needed
+      if (!currentChatId) {
+        const chatResponse = await backendClient.post<Chat>('/chats', {
+          title: content.slice(0, 50) + (content.length > 50 ? '...' : ''),
+        });
+        currentChatId = chatResponse.data.id;
+        setChats((prev) => [chatResponse.data, ...prev]);
+        navigate(`/chat/${currentChatId}`, { replace: true });
+      }
+
+      // Save user message to backend
+      await backendClient.post(`/chats/${currentChatId}/messages`, {
+        role: 'user',
+        content: content,
+      });
+
+      // Stream directly from AI service
+      const response = await fetch(`${AI_SERVICE_URL}/chat/stream`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          messages: messages.map(m => ({ role: m.role, content: m.content })).concat({ role: 'user', content }),
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error(`Request failed: ${response.statusText}`);
+      }
+
+      const reader = response.body?.getReader();
+      if (!reader) throw new Error('No response body');
+
+      const decoder = new TextDecoder();
+      let buffer = '';
+      let finalResponse = '';
+      const toolCalls: any[] = [];
+      const sources: any[] = [];
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop() || '';
+
+        for (const line of lines) {
+          if (line.startsWith('data: ')) {
+            const data = line.slice(6).trim();
+            if (!data) continue;
+
+            try {
+              const event = JSON.parse(data);
+
+              // Handle agent events
+              if (event.type === 'agent_start') {
+                const agentStatus: AgentStatus = {
+                  agent: event.agent_name,
+                  label: AGENT_LABELS[event.agent_name] || event.agent_name,
+                  status: 'running',
+                };
+                setCurrentAgent(agentStatus);
+                setAgentHistory((prev) => [...prev, agentStatus]);
+              } else if (event.type === 'agent_end') {
+                setAgentHistory((prev) =>
+                  prev.map((a) =>
+                    a.agent === event.agent_name ? { ...a, status: 'complete' as const } : a
+                  )
+                );
+                setCurrentAgent(null);
+              } else if (event.type === 'handoff') {
+                console.log(`Handoff: ${event.from_agent} -> ${event.to_agent}`);
+              } else if (event.type === 'tool_start') {
+                setCurrentTool({
+                  tool: event.tool,
+                  label: TOOL_LABELS[event.tool] || event.label || event.tool,
+                  status: 'running',
+                });
+              } else if (event.type === 'tool_end') {
+                setToolHistory((prev) => [
+                  ...prev,
+                  { tool: event.tool, label: TOOL_LABELS[event.tool] || event.tool, status: 'complete' },
+                ]);
+                setCurrentTool(null);
+              } else if (event.type === 'complete') {
+                finalResponse = event.data?.response || '';
+                if (event.data?.tool_calls) toolCalls.push(...event.data.tool_calls);
+                if (event.data?.sources) sources.push(...event.data.sources);
+              } else if (event.type === 'error') {
+                throw new Error(event.message);
+              }
+            } catch (e) {
+              // Skip invalid JSON
+            }
+          }
+        }
+      }
+
+      // Add assistant response
+      if (finalResponse) {
+        const assistantMessage = {
+          id: generateId(),
+          role: 'assistant' as const,
+          content: finalResponse,
+          timestamp: new Date(),
+          sources: sources,
+        };
+        setMessages((prev) => [...prev, assistantMessage]);
+
+        // Save assistant response to backend (this also generates title for new chats)
+        const messageResponse = await backendClient.post<{
+          generated_title?: string;
+        }>(`/chats/${currentChatId}/messages`, {
+          role: 'assistant',
+          content: { type: 'text', text: finalResponse },
+          metadata: { tool_calls: toolCalls, sources },
+        });
+
+        // Update chat title if AI generated one
+        const generatedTitle = messageResponse.data?.generated_title;
+        console.log('Generated title:', generatedTitle, 'Response:', messageResponse);
+        if (generatedTitle) {
+          setChats((prev) =>
+            prev.map((c) =>
+              c.id === currentChatId
+                ? { ...c, title: generatedTitle }
+                : c
+            )
+          );
+        }
+      }
+
+      // Refresh chat list
+      loadChats();
+    } catch (error) {
+      console.error('Failed to send message:', error);
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: generateId(),
+          role: 'assistant',
+          content: 'Sorry, I encountered an error. Please try again.',
+          timestamp: new Date(),
+        },
+      ]);
+    } finally {
+      setIsLoading(false);
+      setCurrentTool(null);
+      setCurrentAgent(null);
+    }
+  }, [chatId, messages, isLoading, navigate]);
+
+  const formatDate = (dateString: string) => {
+    const date = new Date(dateString);
+    return date.toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+    });
+  };
+
+  const openDeleteDialog = (chatIdToDelete: string, e: React.MouseEvent) => {
+    e.stopPropagation(); // Prevent chat selection
+    setChatToDelete(chatIdToDelete);
+    setDeleteDialogOpen(true);
+  };
+
+  const confirmDeleteChat = async () => {
+    if (!chatToDelete) return;
+
+    try {
+      await backendClient.delete(`/chats/${chatToDelete}`);
+      setChats((prev) => prev.filter((c) => c.id !== chatToDelete));
+      if (chatId === chatToDelete) {
+        navigate('/chat');
+      }
+    } catch (error) {
+      console.error('Failed to delete chat:', error);
+    } finally {
+      setDeleteDialogOpen(false);
+      setChatToDelete(null);
+    }
+  };
+
+  const filteredChats = chats.filter((chat) =>
+    (chat.title || 'Untitled').toLowerCase().includes(searchQuery.toLowerCase())
+  );
 
   return (
-    <div style={{ height: '100%', display: 'flex', flexDirection: 'column', backgroundColor: '#1a1a1a' }}>
-      {messages.length === 0 ? (
-        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '0 32px' }}>
-          {/* Heading */}
-          <h1 style={{ fontSize: '32px', fontWeight: 500, color: '#e5e5e5', marginBottom: '40px' }}>
-            Back at it! Piyush
-          </h1>
-
-          {/* Main Input Box Container */}
-          <div style={{ width: '100%', maxWidth: '700px' }}>
-            {/* Input Box */}
-            <div
+    <div style={{ display: 'flex', height: '100%', backgroundColor: '#1a1a1a' }}>
+      {/* Chat List Sidebar */}
+      <div
+        style={{
+          width: '280px',
+          minWidth: '280px',
+          backgroundColor: '#141414',
+          borderRight: '1px solid #2a2a2a',
+          display: 'flex',
+          flexDirection: 'column',
+        }}
+      >
+        {/* Header */}
+        <div style={{ padding: '16px', borderBottom: '1px solid #2a2a2a' }}>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              marginBottom: '12px',
+            }}
+          >
+            <h2 style={{ fontSize: '16px', fontWeight: 600, color: '#e5e5e5' }}>Chats</h2>
+            <button
+              onClick={createNewChat}
               style={{
-                position: 'relative',
-                backgroundColor: '#2a2a2a',
-                borderRadius: '16px',
-                border: `1px solid ${isFocused ? '#555' : '#333'}`,
-                transition: 'all 0.2s'
+                padding: '6px 12px',
+                backgroundColor: '#d97757',
+                color: 'white',
+                border: 'none',
+                borderRadius: '6px',
+                fontSize: '13px',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px',
               }}
             >
-              <textarea
-                value={inputValue}
-                onChange={(e) => setInputValue(e.target.value)}
-                onKeyDown={handleKeyDown}
-                onFocus={() => setIsFocused(true)}
-                onBlur={() => setIsFocused(false)}
-                placeholder="How can I help you today?"
-                rows={1}
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <line x1="12" y1="5" x2="12" y2="19"></line>
+                <line x1="5" y1="12" x2="19" y2="12"></line>
+              </svg>
+              New
+            </button>
+          </div>
+
+          {/* Search */}
+          <div style={{ position: 'relative' }}>
+            <svg
+              style={{
+                position: 'absolute',
+                left: '10px',
+                top: '50%',
+                transform: 'translateY(-50%)',
+                width: '14px',
+                height: '14px',
+                color: '#666',
+              }}
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+            >
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input
+              type="text"
+              placeholder="Search chats..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              style={{
+                width: '100%',
+                padding: '8px 10px 8px 32px',
+                backgroundColor: '#1a1a1a',
+                color: '#e5e5e5',
+                fontSize: '13px',
+                borderRadius: '6px',
+                border: '1px solid #2a2a2a',
+                outline: 'none',
+              }}
+            />
+          </div>
+        </div>
+
+        {/* Chat List */}
+        <div style={{ flex: 1, overflowY: 'auto', padding: '8px' }}>
+          {isLoadingChats ? (
+            <div style={{ textAlign: 'center', padding: '20px', color: '#666' }}>Loading...</div>
+          ) : filteredChats.length === 0 ? (
+            <div style={{ textAlign: 'center', padding: '20px', color: '#666' }}>
+              {searchQuery ? 'No chats found' : 'No chats yet'}
+            </div>
+          ) : (
+            filteredChats.map((chat) => (
+              <div
+                key={chat.id}
+                onClick={() => navigate(`/chat/${chat.id}`)}
+                className="chat-item"
                 style={{
                   width: '100%',
-                  padding: '16px 20px',
-                  backgroundColor: 'transparent',
-                  color: '#e5e5e5',
-                  fontSize: '15px',
+                  padding: '10px 12px',
+                  marginBottom: '4px',
+                  backgroundColor: selectedChat?.id === chat.id ? '#2a2a2a' : 'transparent',
                   border: 'none',
-                  outline: 'none',
-                  resize: 'none',
-                  minHeight: '56px',
-                  maxHeight: '200px'
+                  borderRadius: '6px',
+                  cursor: 'pointer',
+                  textAlign: 'left',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '8px',
                 }}
-              />
-              {/* Toolbar */}
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 12px 12px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                  <button style={{ padding: '8px', color: '#666', backgroundColor: 'transparent', border: 'none', borderRadius: '8px', cursor: 'pointer' }}>
-                    <svg style={{ width: '20px', height: '20px' }} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                      <path d="M12 5v14M5 12h14"/>
-                    </svg>
-                  </button>
-                  <button style={{ padding: '8px', color: '#666', backgroundColor: 'transparent', border: 'none', borderRadius: '8px', cursor: 'pointer' }}>
-                    <svg style={{ width: '20px', height: '20px' }} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                      <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/>
-                    </svg>
-                  </button>
+              >
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', flex: 1, minWidth: 0 }}>
+                  <span
+                    style={{
+                      fontSize: '13px',
+                      fontWeight: 500,
+                      color: selectedChat?.id === chat.id ? '#e5e5e5' : '#999',
+                      whiteSpace: 'nowrap',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                    }}
+                  >
+                    {chat.title || 'Untitled Chat'}
+                  </span>
+                  <span style={{ fontSize: '11px', color: '#666' }}>{formatDate(chat.createdAt)}</span>
                 </div>
                 <button
-                  onClick={handleSend}
-                  disabled={!inputValue.trim() || isLoading}
+                  onClick={(e) => openDeleteDialog(chat.id, e)}
+                  className="delete-btn"
+                  title="Delete chat"
                   style={{
-                    padding: '8px',
-                    borderRadius: '8px',
-                    border: 'none',
+                    padding: '4px',
                     backgroundColor: 'transparent',
-                    color: inputValue.trim() && !isLoading ? '#d97757' : '#666',
-                    cursor: inputValue.trim() && !isLoading ? 'pointer' : 'not-allowed',
-                    transition: 'color 0.2s'
+                    border: 'none',
+                    borderRadius: '4px',
+                    cursor: 'pointer',
+                    color: '#666',
+                    opacity: 0,
+                    transition: 'all 0.2s',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
                   }}
                 >
-                  <svg style={{ width: '20px', height: '20px' }} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <line x1="22" y1="2" x2="11" y2="13"/>
-                    <polygon points="22 2 15 22 11 13 2 9 22 2"/>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <polyline points="3 6 5 6 21 6"></polyline>
+                    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
                   </svg>
                 </button>
               </div>
-            </div>
+            ))
+          )}
+        </div>
+      </div>
 
-            {/* Suggestion Buttons */}
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '10px', marginTop: '24px', flexWrap: 'wrap' }}>
-              {SUGGESTIONS.map((suggestion) => (
-                <button
-                  key={suggestion.label}
-                  onClick={() => setInputValue(`Help me ${suggestion.label.toLowerCase()} `)}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '8px',
-                    padding: '8px 16px',
-                    backgroundColor: '#2a2a2a',
-                    color: '#999',
-                    fontSize: '14px',
-                    borderRadius: '9999px',
-                    border: '1px solid #333',
-                    cursor: 'pointer'
+      {/* Chat Interface using ChatContainer */}
+      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+        {selectedChat || messages.length > 0 ? (
+          <ChatContainer
+            messages={messages}
+            isLoading={isLoading}
+            onSend={handleSendMessage}
+            currentTool={currentTool}
+            toolHistory={toolHistory}
+            currentAgent={currentAgent}
+            agentHistory={agentHistory}
+            chatId={chatId}
+          />
+        ) : (
+          // Empty State - New Chat
+          <div
+            style={{
+              flex: 1,
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: '0 32px',
+            }}
+          >
+            <h1 style={{ fontSize: '28px', fontWeight: 500, color: '#e5e5e5', marginBottom: '32px' }}>
+              Start a new chat
+            </h1>
+
+            <div style={{ width: '100%', maxWidth: '600px' }}>
+              <div
+                style={{
+                  backgroundColor: '#2a2a2a',
+                  borderRadius: '12px',
+                  border: '1px solid #333',
+                }}
+              >
+                <textarea
+                  ref={emptyStateInputRef}
+                  placeholder="How can I help you today?"
+                  rows={1}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && !e.shiftKey) {
+                      e.preventDefault();
+                      const target = e.target as HTMLTextAreaElement;
+                      if (target.value.trim()) {
+                        handleSendMessage(target.value.trim());
+                        target.value = '';
+                      }
+                    }
                   }}
-                >
-                  <span>{suggestion.icon}</span>
-                  <span>{suggestion.label}</span>
-                </button>
-              ))}
+                  style={{
+                    width: '100%',
+                    padding: '16px 20px',
+                    backgroundColor: 'transparent',
+                    color: '#e5e5e5',
+                    fontSize: '15px',
+                    border: 'none',
+                    outline: 'none',
+                    resize: 'none',
+                    minHeight: '56px',
+                    maxHeight: '200px',
+                  }}
+                />
+              </div>
             </div>
           </div>
-        </div>
-      ) : (
-        // Chat Interface
-        <ChatContainer
-          messages={messages}
-          isLoading={isLoading}
-          onSend={sendMessage}
-          currentTool={currentTool}
-          toolHistory={toolHistory}
-        />
-      )}
+        )}
+      </div>
+
+      {/* Delete Confirmation Dialog */}
+      <ConfirmDialog
+        isOpen={deleteDialogOpen}
+        onClose={() => {
+          setDeleteDialogOpen(false);
+          setChatToDelete(null);
+        }}
+        onConfirm={confirmDeleteChat}
+        title="Delete Chat"
+        description="Are you sure you want to delete this chat? This action cannot be undone."
+        confirmText="Delete"
+        cancelText="Cancel"
+        confirmVariant="danger"
+      />
+
+      {/* Styles for delete button hover */}
+      <style>{`
+        .chat-item:hover .delete-btn {
+          opacity: 1 !important;
+        }
+        .delete-btn:hover {
+          color: #ff6b6b !important;
+          background-color: rgba(255, 107, 107, 0.1) !important;
+        }
+      `}</style>
     </div>
   );
 }

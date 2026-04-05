@@ -181,6 +181,42 @@ class Settings(BaseSettings):
         alias="LLM_TIMEOUT",
     )
 
+    # User Configuration
+    user_name: str = Field(
+        default="User",
+        description="Name of the user for personalization",
+        alias="USER_NAME",
+    )
+
+    # Redis Configuration (for session persistence)
+    redis_url: str = Field(
+        default="redis://localhost:6379",
+        description="Redis URL for session persistence",
+        alias="REDIS_URL",
+    )
+    redis_session_db: int = Field(
+        default=1,
+        description="Redis database number for session state",
+        alias="REDIS_SESSION_DB",
+    )
+
+    # Persistence Configuration
+    persistence_enabled: bool = Field(
+        default=True,
+        description="Enable session persistence",
+        alias="PERSISTENCE_ENABLED",
+    )
+    checkpoint_interval_seconds: int = Field(
+        default=30,
+        description="Auto-checkpoint interval in seconds",
+        alias="CHECKPOINT_INTERVAL_SECONDS",
+    )
+    sync_interval_seconds: int = Field(
+        default=30,
+        description="Redis to PostgreSQL sync interval in seconds",
+        alias="SYNC_INTERVAL_SECONDS",
+    )
+
 
 @lru_cache
 def get_settings() -> Settings:

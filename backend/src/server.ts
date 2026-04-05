@@ -5,6 +5,7 @@ import logger from './utils/logger';
 import { errorHandler, notFoundHandler } from './middleware/error.middleware';
 import { requestLogger } from './middleware/requestLogger';
 import { datasetRoutes, ragRoutes, ragDatasetRoutes, repositoryRoutes } from './routes';
+import chatRoutes from './routes/chat.routes';
 import { aiServiceClient } from './services/aiservice.client';
 
 const app = express();
@@ -58,6 +59,7 @@ app.use(express.urlencoded({ extended: true }));
 app.use('/datasets', datasetRoutes);
 app.use('/rag', ragRoutes);
 app.use('/repositories', repositoryRoutes);
+app.use('/chats', chatRoutes);
 
 // Root endpoint
 app.get('/', (_req, res) => {

@@ -45,7 +45,7 @@ export default function ChatMessage({ message }: ChatMessageProps) {
       )}
 
       {/* Message content */}
-      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: isUser ? 'flex-end' : 'flex-start' }}>
+      <div style={{ flex: 1, minWidth: 0, maxWidth: 'calc(100% - 40px)', display: 'flex', flexDirection: 'column', alignItems: isUser ? 'flex-end' : 'flex-start' }}>
         {/* Header with name and timestamp */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px', flexDirection: isUser ? 'row-reverse' : 'row' }}>
           <span style={{ fontSize: '14px', fontWeight: 500, color: '#e5e5e5' }}>

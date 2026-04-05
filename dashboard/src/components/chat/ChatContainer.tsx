@@ -1,22 +1,31 @@
 import { useRef, useEffect, useState } from 'react';
 import type { ChatContainerProps } from './ChatContainer.types';
 import ChatMessage from './ChatMessage';
-import ToolStatusIndicator from './ToolStatusIndicator';
-import type { ToolStatus } from '@/hooks/use-chat-stream';
+import AgentActivityIndicator from './AgentActivityIndicator';
+import type { ToolStatus, AgentStatus } from '@/hooks/use-chat-stream';
 
 interface ExtendedChatContainerProps extends ChatContainerProps {
   currentTool?: ToolStatus | null;
   toolHistory?: ToolStatus[];
+  currentAgent?: AgentStatus | null;
+  agentHistory?: AgentStatus[];
+  chatId?: string;
 }
 
-export default function ChatContainer({ messages, isLoading, onSend, currentTool, toolHistory }: ExtendedChatContainerProps) {
+export default function ChatContainer({ messages, isLoading, onSend, currentTool, toolHistory, currentAgent, agentHistory, chatId }: ExtendedChatContainerProps) {
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const [inputValue, setInputValue] = useState('');
   const [isFocused, setIsFocused] = useState(false);
 
+  // Auto-focus input on mount and when chat changes
+  useEffect(() => {
+    inputRef.current?.focus();
+  }, [chatId]);
+
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages, isLoading, currentTool]);
+  }, [messages, isLoading, currentTool, currentAgent]);
 
   const handleSend = () => {
     if (inputValue.trim() && !isLoading) {
@@ -42,15 +51,13 @@ export default function ChatContainer({ messages, isLoading, onSend, currentTool
               <ChatMessage key={message.id} message={message} />
             ))}
 
-            {/* Tool status indicator */}
-            {isLoading && (currentTool || (toolHistory && toolHistory.length > 0)) && (
-              <div style={{ display: 'flex', justifyContent: 'flex-start', paddingLeft: '40px' }}>
-                <ToolStatusIndicator currentTool={currentTool || null} toolHistory={toolHistory || []} />
-              </div>
+            {/* Agent Activity Indicator - Shows agents with their tool calls */}
+            {isLoading && agentHistory && agentHistory.length > 0 && (
+              <AgentActivityIndicator agents={agentHistory} />
             )}
 
-            {/* Default loading dots when no tool activity */}
-            {isLoading && !currentTool && (!toolHistory || toolHistory.length === 0) && (
+            {/* Default loading dots when no agent activity yet */}
+            {isLoading && (!agentHistory || agentHistory.length === 0) && (
               <div style={{ display: 'flex', justifyContent: 'flex-start' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#666', padding: '8px 0', paddingLeft: '40px' }}>
                   <div style={{ display: 'flex', gap: '4px' }}>
@@ -79,6 +86,7 @@ export default function ChatContainer({ messages, isLoading, onSend, currentTool
             }}
           >
             <textarea
+              ref={inputRef}
               value={inputValue}
               onChange={(e) => setInputValue(e.target.value)}
               onKeyDown={handleKeyDown}
@@ -142,6 +150,14 @@ export default function ChatContainer({ messages, isLoading, onSend, currentTool
         @keyframes bounce {
           0%, 100% { transform: translateY(0); }
           50% { transform: translateY(-4px); }
+        }
+        @keyframes pulse {
+          0%, 100% { opacity: 1; }
+          50% { opacity: 0.5; }
+        }
+        @keyframes dotPulse {
+          0%, 60%, 100% { opacity: 0; }
+          30% { opacity: 1; }
         }
       `}</style>
     </div>

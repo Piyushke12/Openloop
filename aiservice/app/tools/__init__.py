@@ -7,6 +7,8 @@ from app.tools.search_code import SearchCodeTool
 from app.tools.get_file_content import GetFileContentTool
 from app.tools.find_related import FindRelatedTool
 from app.tools.web_search import WebSearchTool
+from app.tools.delegate_multiple import DelegateMultipleTool
+from app.tools.send_message import SendMessageTool, ReadMessagesTool
 
 if TYPE_CHECKING:
     from app.db.qdrant_client import QdrantManager
@@ -18,6 +20,9 @@ TOOL_CLASSES = [
     GetFileContentTool,
     FindRelatedTool,
     WebSearchTool,
+    DelegateMultipleTool,
+    SendMessageTool,
+    ReadMessagesTool,
 ]
 
 # Export tool classes
@@ -27,6 +32,9 @@ __all__ = [
     "GetFileContentTool",
     "FindRelatedTool",
     "WebSearchTool",
+    "DelegateMultipleTool",
+    "SendMessageTool",
+    "ReadMessagesTool",
     "TOOL_CLASSES",
     "get_tools",
     "get_tool_definitions",
@@ -52,6 +60,9 @@ def get_tools(
         GetFileContentTool(qdrant),
         FindRelatedTool(neo4j),
         WebSearchTool(),
+        DelegateMultipleTool(),
+        SendMessageTool(),
+        ReadMessagesTool(),
     ]
 
 

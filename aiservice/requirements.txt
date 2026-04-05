@@ -25,9 +25,19 @@ tree-sitter-language-pack>=1.0.0
 # Async HTTP
 httpx>=0.28.0
 
+# Redis for session persistence
+redis>=5.0.0
+
+# PostgreSQL ORM (Prisma Client Python)
+prisma>=0.15.0
+
 # Web Search Tools
 langchain-community>=0.3.0
 duckduckgo-search>=6.0.0
+
+# Browser Automation
+browser-use>=0.1.0
+playwright>=1.40.0
 
 # Utilities
 python-multipart>=0.0.20

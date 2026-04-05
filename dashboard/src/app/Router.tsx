@@ -9,6 +9,7 @@ export default function Router() {
       <Route path={ROUTES.KNOWLEDGE_BASE} element={<KnowledgeBasePage />} />
       <Route path={ROUTES.REPOSITORIES} element={<RepositoryPage />} />
       <Route path={ROUTES.CHAT} element={<ChatPage />} />
+      <Route path={`${ROUTES.CHAT}/:chatId`} element={<ChatPage />} />
       <Route path="*" element={<Navigate to={ROUTES.KNOWLEDGE_BASE} replace />} />
     </Routes>
   );

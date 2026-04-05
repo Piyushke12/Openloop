@@ -193,6 +193,29 @@ class AIServiceClient {
     return response.data;
   }
 
+  // Generate a title for a chat based on first user message and response
+  async generateChatTitle(userMessage: string, assistantResponse: string): Promise<string> {
+    const response = await this.client.post<{ response: string }>('/chat', {
+      messages: [
+        {
+          role: 'system',
+          content: 'You are a helpful assistant that generates short, concise chat titles (3-6 words max). Given a user question and assistant response, create an appropriate title. Reply with ONLY the title, no quotes or extra text.',
+        },
+        {
+          role: 'user',
+          content: `User: ${userMessage.slice(0, 200)}\n\nAssistant: ${assistantResponse.slice(0, 200)}\n\nGenerate a short title (3-6 words):`,
+        },
+      ],
+      temperature: 0.3,
+    }, {
+      timeout: 10000, // 10 second timeout for title generation
+    });
+
+    // Clean up the title - remove quotes and trim
+    const title = response.data.response?.replace(/["']/g, '').trim() || 'New Chat';
+    return title.length > 60 ? title.slice(0, 60) + '...' : title;
+  }
+
   // Process and ingest a PDF file
   async processPdf(file: Express.Multer.File, datasetId: string): Promise<IngestResponse> {
     const formData = new FormData();
