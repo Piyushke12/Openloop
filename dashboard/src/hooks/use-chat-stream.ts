@@ -31,8 +31,8 @@ const TOOL_ICONS: Record<string, string> = {
 
 // Agent display info
 const AGENT_LABELS: Record<string, string> = {
-  coordinator: 'Coordinator',
-  luffy: 'Coordinator',
+  coordinator: 'Thinking...',
+  luffy: 'Thinking...',
   browser: 'Browser Agent',
   repo: 'Repo Agent',
   explore: 'Explore Agent',

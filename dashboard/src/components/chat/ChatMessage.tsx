@@ -101,6 +101,8 @@ export default function ChatMessage({ message }: ChatMessageProps) {
               lineHeight: '1.7',
               color: '#e5e5e5',
               wordBreak: 'break-word',
+              overflow: 'hidden',
+              maxWidth: '100%',
             }}
             dangerouslySetInnerHTML={{ __html: renderMarkdown(message.content) }}
           />

@@ -44,7 +44,7 @@ export default function ChatContainer({ messages, isLoading, onSend, currentTool
     <div style={{ height: '100%', display: 'flex', flexDirection: 'column', backgroundColor: '#1a1a1a' }}>
       {/* Messages area */}
       <div style={{ flex: 1, overflowY: 'auto' }}>
-        <div style={{ maxWidth: '48rem', margin: '0 auto', padding: '24px 16px' }}>
+        <div style={{ maxWidth: '56rem', margin: '0 auto', padding: '24px 16px' }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
             {messages.map((message) => (
               <ChatMessage key={message.id} message={message} />
@@ -95,15 +95,15 @@ export default function ChatContainer({ messages, isLoading, onSend, currentTool
               rows={1}
               style={{
                 width: '100%',
-                padding: '14px 16px',
+                padding: '10px 16px',
                 backgroundColor: 'transparent',
                 color: '#e5e5e5',
                 fontSize: '15px',
                 border: 'none',
                 outline: 'none',
                 resize: 'none',
-                minHeight: '52px',
-                maxHeight: '200px'
+                minHeight: '40px',
+                maxHeight: '120px'
               }}
             />
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '4px 8px 8px' }}>

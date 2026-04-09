@@ -31,3 +31,7 @@ logs/
 # Testing
 coverage/
 /src/generated/prisma
+
+# Data storage
+storage/
+.qdrant-initialized

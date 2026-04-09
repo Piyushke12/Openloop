@@ -47,10 +47,12 @@ const AGENT_LABELS: Record<string, string> = {
 // Generate unique ID
 const generateId = () => `${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
 
+// Backend URL for streaming endpoint
+const BACKEND_URL = window.location.origin + '/api';
+
 export default function ChatPage() {
   const navigate = useNavigate();
   const { chatId } = useParams<{ chatId: string }>();
-  const AI_SERVICE_URL = 'http://localhost:6895';
 
   // Chat list state
   const [chats, setChats] = useState<Chat[]>([]);
@@ -221,45 +223,27 @@ export default function ChatPage() {
     try {
       let currentChatId = chatId;
 
-      // Create new chat if needed
-      if (!currentChatId) {
-        const chatResponse = await backendClient.post<Chat>('/chats', {
-          title: content.slice(0, 50) + (content.length > 50 ? '...' : ''),
-        });
-        currentChatId = chatResponse.data.id;
-        setChats((prev) => [chatResponse.data, ...prev]);
-        navigate(`/chat/${currentChatId}`, { replace: true });
-
-        // Initialize state for the new chat
-        updateChatState(currentChatId, {
-          isLoading: true,
-          currentTool: null,
-          toolHistory: [],
-          currentAgent: null,
-          agentHistory: [],
-        });
-      }
-
       // Set this chat as active for async completion tracking
-      activeChatIdRef.current = currentChatId;
+      activeChatIdRef.current = currentChatId || 'pending';
 
-      // Save user message to backend
-      await backendClient.post(`/chats/${currentChatId}/messages`, {
-        role: 'user',
-        content: content,
-      });
-
-      // Stream directly from AI service
-      const response = await fetch(`${AI_SERVICE_URL}/chat/stream`, {
+      // Stream from backend (which handles persistence)
+      console.log('[Chat] Starting stream request to:', `${BACKEND_URL}/chats/chat/stream`);
+      const response = await fetch(`${BACKEND_URL}/chats/chat/stream`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          chatId: currentChatId,
+          initialTitle: content.slice(0, 50) + (content.length > 50 ? '...' : ''),
           messages: messages.map(m => ({ role: m.role, content: m.content })).concat({ role: 'user', content }),
         }),
       });
 
+      console.log('[Chat] Stream response status:', response.status, response.statusText);
+
       if (!response.ok) {
-        throw new Error(`Request failed: ${response.statusText}`);
+        const errorText = await response.text();
+        console.error('[Chat] Stream error response:', errorText);
+        throw new Error(`Request failed: ${response.status} ${response.statusText} - ${errorText}`);
       }
 
       const reader = response.body?.getReader();
@@ -270,6 +254,7 @@ export default function ChatPage() {
       let finalResponse = '';
       const toolCalls: any[] = [];
       const sources: any[] = [];
+      let generatedTitle: string | null = null;
 
       while (true) {
         const { done, value } = await reader.read();
@@ -287,9 +272,52 @@ export default function ChatPage() {
             try {
               const event = JSON.parse(data);
 
+              // Handle chat creation event (for new chats)
+              if (event.type === 'chat_created') {
+                currentChatId = event.chat_id;
+                activeChatIdRef.current = currentChatId;
+                // Add to chat list if new
+                if (!chatId) {
+                  setChats((prev) => {
+                    if (prev.find(c => c.id === currentChatId)) return prev;
+                    return [{ id: currentChatId, title: content.slice(0, 50), createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), summary: null }, ...prev];
+                  });
+                  navigate(`/chat/${currentChatId}`, { replace: true });
+                }
+                // Initialize state for this chat
+                updateChatState(currentChatId, {
+                  isLoading: true,
+                  currentTool: null,
+                  toolHistory: [],
+                  currentAgent: null,
+                  agentHistory: [],
+                });
+                continue;
+              }
+
+              // Handle title generation
+              if (event.type === 'title_generated') {
+                generatedTitle = event.title;
+                setChats((prev) =>
+                  prev.map((c) =>
+                    c.id === currentChatId ? { ...c, title: event.title } : c
+                  )
+                );
+                continue;
+              }
+
+              // Handle done event
+              if (event.type === 'done') {
+                finalResponse = event.data?.response || '';
+                if (event.data?.generated_title) {
+                  generatedTitle = event.data.generated_title;
+                }
+                continue;
+              }
+
               // Handle agent events - scoped to the chat being processed
               const processingChatId = activeChatIdRef.current;
-              if (!processingChatId) continue;
+              if (!processingChatId || processingChatId === 'pending') continue;
 
               if (event.type === 'agent_start') {
                 const agentStatus: AgentStatus = {
@@ -341,49 +369,15 @@ export default function ChatPage() {
         }
       }
 
-      // Add assistant response to the correct chat (may have switched)
-      if (finalResponse && activeChatIdRef.current) {
-        const targetChatId = activeChatIdRef.current;
-
-        // Only update visible messages if we're still on that chat
-        if (targetChatId === chatId) {
-          const assistantMessage = {
-            id: generateId(),
-            role: 'assistant' as const,
-            content: finalResponse,
-            timestamp: new Date(),
-            sources: sources,
-          };
-          setMessages((prev) => [...prev, assistantMessage]);
-        }
-
-        // Save assistant response to backend (this also generates title for new chats)
-        const messageResponse = await backendClient.post<{
-          generated_title?: string;
-        }>(`/chats/${currentChatId}/messages`, {
-          role: 'assistant',
-          content: { type: 'text', text: finalResponse },
-          metadata: { tool_calls: toolCalls, sources },
-        });
-
-        // Update chat title if AI generated one
-        const generatedTitle = messageResponse.data?.generated_title;
-        console.log('Generated title:', generatedTitle, 'Response:', messageResponse);
-        if (generatedTitle) {
-          setChats((prev) =>
-            prev.map((c) =>
-              c.id === currentChatId
-                ? { ...c, title: generatedTitle }
-                : c
-            )
-          );
-        }
+      // Backend has already saved the messages, just refresh from server
+      // This ensures we get the persisted messages (even if we reloaded during streaming)
+      if (activeChatIdRef.current && activeChatIdRef.current !== 'pending') {
+        loadChat(activeChatIdRef.current);
+        loadChats();
       }
-
-      // Refresh chat list
-      loadChats();
     } catch (error) {
       console.error('Failed to send message:', error);
+      // Show error in UI
       const failedChatId = activeChatIdRef.current;
       if (failedChatId && failedChatId === chatId) {
         setMessages((prev) => [

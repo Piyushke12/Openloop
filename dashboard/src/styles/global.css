@@ -263,6 +263,7 @@
   font-family: 'SF Mono', Monaco, 'Andale Mono', monospace;
   font-size: 13px;
   color: #f8f8f2;
+  word-break: break-all;
 }
 
 .markdown-content pre {
@@ -271,6 +272,7 @@
   border-radius: 8px;
   overflow-x: auto;
   margin: 12px 0;
+  max-width: 100%;
 }
 
 .markdown-content pre code {
@@ -314,13 +316,15 @@
 
 /* Tables */
 .markdown-content table {
-  width: 100%;
+  width: auto;
   border-collapse: collapse;
   margin: 16px 0;
   font-size: 14px;
   background: #1f1f1f;
   border-radius: 8px;
-  overflow: hidden;
+  overflow-x: auto;
+  display: inline-block;
+  max-width: 100%;
 }
 
 .markdown-content table thead {
