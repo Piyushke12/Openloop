@@ -1,13 +1,16 @@
-import { Sidebar } from '@/components';
+import { Sidebar, Topbar } from '@/components';
 import Router from './Router';
 
 export default function App() {
   return (
-    <div className="flex h-screen bg-[#1a1a1a]">
-      <Sidebar />
-      <main className="flex-1 min-w-0 overflow-hidden">
-        <Router />
-      </main>
+    <div className="shell">
+      <Topbar />
+      <div className="body">
+        <Sidebar />
+        <main className="content">
+          <Router />
+        </main>
+      </div>
     </div>
   );
 }

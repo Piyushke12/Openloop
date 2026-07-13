@@ -1,3 +1,3 @@
 export { backendClient } from './backend-client';
-export { knowledgeService } from './knowledge.service';
-export { ragService } from './rag.service';
+export { loopsService } from './loops.service';
+export { chatsService } from './chats.service';

@@ -1,3 +1,4 @@
-export { KnowledgeBasePage } from './knowledge';
 export { ChatPage } from './chat';
-export { RepositoryPage } from './repository';
+export { SettingsPage } from './settings';
+export { SessionsPage } from './sessions';
+export { PlanNew, SessionView } from './loops';

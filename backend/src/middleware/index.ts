@@ -2,7 +2,6 @@ export {
   AppError,
   NotFoundError,
   ValidationError,
-  AIServiceError,
   errorHandler,
   notFoundHandler,
 } from './error.middleware';

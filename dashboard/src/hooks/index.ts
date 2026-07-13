@@ -1,4 +1,2 @@
-export { useKnowledge } from './use-knowledge';
-export { useChat } from './use-chat';
-export { useChatStream } from './use-chat-stream';
-export type { ToolStatus } from './use-chat-stream';
+// Hooks barrel — currently empty. Add new hooks here as needed.
+export {};

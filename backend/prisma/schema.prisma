@@ -1,5 +1,5 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
+// Loop Engineering schema
+// Replaces the former RAG/chat/repository schema.
 
 generator client {
   provider = "prisma-client-js"
@@ -10,131 +10,123 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-// Repository model for code indexing
-model Repository {
-  id          String   @id @default(uuid())
-  name        String                    // e.g., "facebook/react"
-  url         String   @unique          // GitHub URL
-  description String?  @db.Text
-  languages   String[]                  // ["TypeScript", "JavaScript"]
-  fileCount   Int      @default(0)      // Number of files processed
-  chunksCount Int      @default(0)      // Number of code chunks indexed
-  status      String   @default("pending") // pending, queued, processing, ready, failed
-  errorMessage String? @db.Text         // Error message if failed
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+model LoopSession {
+  id            String   @id @default(uuid())
+  repoPath      String
+  planMd        String   @db.Text
+  maxIterations Int      @default(50)
+  status        String   @default("running") // running | paused | stopping | done | maxed | stopped | failed
+  currentIter   Int      @default(0)
+  gitBranch     String?
+  engine        String   @default("claude")
+  errorMessage  String?  @db.Text
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  buildTargets BuildTarget[]
+  iterations   LoopIteration[]
 
   @@index([status])
-  @@index([createdAt])
-  @@map("repositories")
+  @@map("loop_sessions")
 }
 
-enum MessageType {
-  USER
-  ASSISTANT
-  SYSTEM
-  TOOL
+model BuildTarget {
+  id        String  @id @default(uuid())
+  sessionId String
+  label     String
+  path      String
+  command   String
 
-  @@map("message_types")
+  session LoopSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@map("build_targets")
 }
 
-enum ToolExecutionStatus {
-  PENDING
-  RUNNING
-  COMPLETED
-  FAILED
-
-  @@map("tool_execution_statuses")
-}
-
-model Chat {
-  id          String    @id @default(uuid())
-  title       String?
-  summary     String?   @db.Text
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
-  messages    Message[]
-  sessions    ChatSession[]
-
-  @@map("chats")
-}
-
-model Message {
-  id          String      @id @default(uuid())
-  chatId      String
-  type        MessageType // USER, ASSISTANT, SYSTEM, TOOL
-  role        String      // user, assistant, system, tool
-  content     Json
-  toolId      String?
-  metadata    Json?
-  createdAt   DateTime    @default(now())
-  updatedAt   DateTime?   @updatedAt
-
-  chat        Chat        @relation(fields: [chatId], references: [id], onDelete: Cascade)
-
-  @@index([chatId])
-  @@index([chatId, createdAt])
-  @@index([type])
-  @@map("messages")
-}
-
-model Session {
-  id              String   @id @default(uuid())
-  status          String   @default("pending")
-  agnetName       String?
-  repositoryId    String?
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
-
-  chatSessions    ChatSession[]
-  events          SessionEvent[]
-  toolExecutions  ToolExecution[]
-
-  @@index([status])
-  @@index([createdAt])
-  @@map("sessions")
-}
-
-model SessionEvent {
-  id          String   @id @default(uuid())
-  sessionId   String
-  eventType   String   // agent_start, agent_end, tool_call, error
-  data        Json?
-  createdAt   DateTime @default(now())
-
-  session     Session  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-
-  @@index([sessionId])
-  @@index([eventType])
-  @@map("session_events")
-}
-
-model ToolExecution {
-  id           String              @id @default(uuid())
+model LoopIteration {
+  id           String    @id @default(uuid())
   sessionId    String
-  toolName     String
-  inputArgs    Json
-  output       String?             @db.Text
-  status       ToolExecutionStatus @default(PENDING)
-  createdAt    DateTime            @default(now())
+  n            Int
+  status       String    @default("running") // running | passed | failed | interrupted
+  verdict      String? // pass | fail (from validation agent)
+  improvements String?  @db.Text // validation -> next coding run (self-improvement signal)
+  mistakes     String?  @db.Text
+  committed    Boolean   @default(false)
+  commitSha    String?
+  diff         String?  @db.Text
+  buildResults Json?
+  tokensUsed   Int       @default(0)
+  durationMs   Int       @default(0)
+  createdAt    DateTime  @default(now())
+  endedAt      DateTime?
 
-  session      Session             @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  session  LoopSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  agentRuns AgentRun[]
 
-  @@index([sessionId])
-  @@index([toolName])
-  @@index([status])
-  @@map("tool_executions")
+  @@index([sessionId, n])
+  @@map("loop_iterations")
 }
+
+model AgentRun {
+  id          String   @id @default(uuid())
+  iterationId String
+  agent       String // coding | validation | improvement
+  status      String   @default("running") // running | done | error
+  prompt      String?  @db.Text
+  finalText   String?  @db.Text
+  tokensUsed  Int      @default(0)
+  durationMs  Int      @default(0)
+  errorMessage String? @db.Text
+  createdAt   DateTime @default(now())
+
+  iteration LoopIteration @relation(fields: [iterationId], references: [id], onDelete: Cascade)
+  events    AgentEvent[]
+
+  @@index([iterationId])
+  @@map("agent_runs")
+}
+
+model AgentEvent {
+  id         String   @id @default(uuid())
+  agentRunId String
+  seq        Int
+  type       String // message_start | tool_execution_start | tool_execution_end | text_delta | done | error
+  toolName   String? // read | write | edit | bash
+  toolInput  Json?
+  toolOutput String? @db.Text
+  payload    Json?
+  createdAt  DateTime @default(now())
+
+  agentRun AgentRun @relation(fields: [agentRunId], references: [id], onDelete: Cascade)
+
+  @@index([agentRunId, seq])
+  @@map("agent_events")
+}
+
+// Chat (ad-hoc conversation with pi-agent, not tied to a loop)
 
 model ChatSession {
-  id          String   @id @default(uuid())
-  chatId      String
-  sessionId   String   @unique
-  createdAt   DateTime @default(now())
+  id        String   @id @default(uuid())
+  title     String   @default("New chat")
+  repoPath  String? // optional cwd for pi-agent; defaults to CHAT_WORKSPACE
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  chat        Chat     @relation(fields: [chatId], references: [id], onDelete: Cascade)
-  session     Session  @relation(fields: [sessionId], references: [id])
+  messages ChatMessage[]
 
-  @@index([chatId])
   @@map("chat_sessions")
+}
+
+model ChatMessage {
+  id        String   @id @default(uuid())
+  sessionId String
+  role      String // user | assistant
+  content   String  @db.Text
+  tokensUsed Int    @default(0)
+  durationMs Int    @default(0)
+  createdAt DateTime @default(now())
+
+  session ChatSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId])
+  @@map("chat_messages")
 }

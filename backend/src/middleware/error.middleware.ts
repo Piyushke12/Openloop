@@ -27,12 +27,6 @@ export class ValidationError extends AppError {
   }
 }
 
-export class AIServiceError extends AppError {
-  constructor(message: string, public readonly originalError?: unknown) {
-    super(message, 502);
-  }
-}
-
 // Error response interface
 interface ErrorResponse {
   success: false;
@@ -74,9 +68,6 @@ export function errorHandler(
   // Include stack trace in development
   if (process.env.NODE_ENV === 'development') {
     response.stack = err.stack;
-    if (err instanceof AIServiceError && err.originalError) {
-      response.error.details = err.originalError;
-    }
   }
 
   res.status(statusCode).json(response);
